@@ -10,7 +10,8 @@ const {
     unlockNote,
     forgotPIN,
     resetPIN,
-    emptyTrash
+    emptyTrash,
+    getArchivedNotes
 } = require('../controllers/noteController');
 const { protect } = require('../middleware/authMiddleware');
 
@@ -18,6 +19,7 @@ const router = express.Router();
 
 router.route('/').get(protect, getNotes).post(protect, createNote);
 router.route('/trash').get(protect, getTrashNotes).delete(protect, emptyTrash);
+router.get('/archive', protect, getArchivedNotes);
 router.put('/restore/:id', protect, restoreNote);
 router.delete('/permanent/:id', protect, permanentDeleteNote);
 router.post('/unlock/:id', protect, unlockNote);
