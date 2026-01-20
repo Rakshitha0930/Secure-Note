@@ -24,9 +24,13 @@ const authRoutes = require('./routes/authRoutes');
 const noteRoutes = require('./routes/noteRoutes');
 const cron = require('node-cron');
 const Note = require('./models/Note');
+const setupCronJobs = require('./cron');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/notes', noteRoutes);
+
+// Start Email Reminder Cron
+setupCronJobs();
 
 // Cron Job: Delete notes in trash older than 7 days
 cron.schedule('0 0 * * *', async () => {

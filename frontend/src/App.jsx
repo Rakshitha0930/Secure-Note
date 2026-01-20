@@ -20,6 +20,7 @@ const App = () => {
       <Routes>
         <Route path="/dashboard" exact element={<Home type="all" />} />
         <Route path="/pinned" exact element={<Home type="pinned" />} />
+        <Route path="/archive" exact element={<Home type="archive" />} />
         <Route path="/login" exact element={<Login />} />
         <Route path="/signup" exact element={<SignUp />} />
         <Route path="/history" exact element={<LoginHistory />} />

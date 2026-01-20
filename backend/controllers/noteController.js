@@ -29,6 +29,27 @@ const getNotes = async (req, res) => {
     }
 };
 
+// @desc    Get all archived notes for authenticated user
+// @route   GET /api/notes/archive
+// @access  Private
+const getArchivedNotes = async (req, res) => {
+    try {
+        const notes = await Note.find({ userId: req.user._id, isArchived: true, isDeleted: false }).sort({ createdAt: -1 });
+
+        // Mask pinned/protected note content if needed (logic same as getNotes)
+        const notesWithHiddenContent = notes.map(note => {
+            if (note.pin && note.pin.length > 0) {
+                return { ...note._doc, content: "", isProtected: true };
+            }
+            return note;
+        });
+
+        res.json(notesWithHiddenContent);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 // @desc    Create a new note
 // @route   POST /api/notes
 // @access  Private
@@ -81,7 +102,10 @@ const updateNote = async (req, res) => {
                 note.pin = await bcrypt.hash(pin, 10);
             }
 
-            note.reminder = reminder !== undefined ? reminder : note.reminder;
+            if (reminder !== undefined) {
+                note.reminder = reminder;
+                note.isReminded = false;
+            }
             note.isArchived = isArchived !== undefined ? isArchived : note.isArchived;
 
             const updatedNote = await note.save();
@@ -328,6 +352,7 @@ module.exports = {
     unlockNote,
     forgotPIN,
     resetPIN,
-    emptyTrash
+    emptyTrash,
+    getArchivedNotes
 };
 

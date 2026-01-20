@@ -1,100 +1,105 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axiosInstance from '../utils/axiosInstance';
-import Navbar from '../components/Navbar';
-
 import { FaRegEye, FaRegEyeSlash } from "react-icons/fa6";
+import { MdLogin } from 'react-icons/md';
 
 const Login = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState(null);
     const [isShowPassword, setIsShowPassword] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
     const navigate = useNavigate();
-
-    const toggleShowPassword = () => {
-        setIsShowPassword(!isShowPassword);
-    };
 
     const handleLogin = async (e) => {
         e.preventDefault();
-        try {
-            const response = await axiosInstance.post('/auth/login', {
-                email,
-                password
-            });
+        if (!email || !password) {
+            setError("Please fill in all fields");
+            return;
+        }
 
+        setIsLoading(true);
+        setError(null);
+
+        try {
+            const response = await axiosInstance.post('/auth/login', { email, password });
             if (response.data && response.data.token) {
                 localStorage.setItem('token', response.data.token);
                 localStorage.setItem('userInfo', JSON.stringify(response.data));
                 navigate('/dashboard');
             }
         } catch (err) {
-            if (err.response && err.response.data && err.response.data.message) {
-                setError(err.response.data.message);
-            } else {
-                setError("An unexpected error occurred. Please try again.");
-            }
+            setError(err.response?.data?.message || "An unexpected error occurred.");
+        } finally {
+            setIsLoading(false);
         }
     };
 
     return (
-        <div className='flex items-center justify-center min-h-screen bg-[var(--bg-secondary)] relative overflow-hidden'>
-            <div className='w-96 bg-[var(--card-bg)] border border-[var(--border-color)] rounded-2xl p-10 shadow-xl relative z-10 animate-fade-in-up'>
-                <form onSubmit={handleLogin}>
-                    <h4 className='text-3xl font-bold mb-8 text-[var(--text-primary)] text-center tracking-wide'>Welcome Back</h4>
+        <div className='flex items-center justify-center h-screen bg-cover bg-center relative' style={{ backgroundImage: "url('https://images.unsplash.com/photo-1497864149936-d7741f1203b5?q=80&w=2069&auto=format&fit=crop')" }}>
+            <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" />
 
-                    <div className="flex flex-col gap-4">
+            <div className='w-[90%] md:w-[450px] bg-white/10 backdrop-blur-xl border border-white/20 rounded-3xl p-8 md:p-12 shadow-2xl relative z-10 animate-fade-in-up'>
+                <div className="text-center mb-10">
+                    <div className="w-16 h-16 bg-gradient-to-tr from-indigo-500 to-purple-500 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-indigo-500/30">
+                        <MdLogin className="text-3xl text-white" />
+                    </div>
+                    <h4 className='text-3xl font-bold text-white mb-2'>Welcome Back</h4>
+                    <p className='text-gray-300 text-sm'>Access your secure notes from anywhere</p>
+                </div>
+
+                <form onSubmit={handleLogin} className="space-y-5">
+                    <div>
                         <input
                             type="text"
-                            placeholder='Email'
-                            className='input-box bg-[var(--bg-primary)]'
+                            placeholder='Email Address'
+                            className='w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/50 transition-all font-medium text-sm'
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                         />
-
-                        <div className='flex items-center bg-[var(--bg-primary)] border border-[var(--border-color)] rounded px-3 mb-2 focus-within:ring-2 focus-within:ring-[var(--primary-color)]/20 transition-all'>
-                            <input
-                                type={isShowPassword ? "text" : "password"}
-                                placeholder='Password'
-                                className='w-full text-sm bg-transparent outline-none py-2 text-[var(--text-primary)] placeholder-[var(--text-secondary)]'
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                            />
-                            {isShowPassword ? (
-                                <FaRegEye
-                                    size={22}
-                                    className="text-[var(--text-secondary)] cursor-pointer hover:text-[var(--primary-color)] transition-colors"
-                                    onClick={() => toggleShowPassword()}
-                                />
-                            ) : (
-                                <FaRegEyeSlash
-                                    size={22}
-                                    className="text-[var(--text-secondary)] cursor-pointer hover:text-[var(--primary-color)] transition-colors"
-                                    onClick={() => toggleShowPassword()}
-                                />
-                            )}
-                        </div>
-                        <div className="flex justify-end pr-1">
-                            <Link to='/forgot-password' title='Forgot Password' className='text-xs text-[var(--primary-color)] hover:underline transition-colors'>
-                                Forgot Password?
-                            </Link>
-                        </div>
                     </div>
 
-                    {error && <p className='text-red-500 text-xs pb-1 font-medium bg-red-100 dark:bg-red-900/30 p-2 rounded mt-2'>{error}</p>}
+                    <div className='relative'>
+                        <input
+                            type={isShowPassword ? "text" : "password"}
+                            placeholder='Password'
+                            className='w-full bg-black/20 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500/50 transition-all font-medium text-sm'
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                        />
+                        <button
+                            type="button"
+                            className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white transition-colors"
+                            onClick={() => setIsShowPassword(!isShowPassword)}
+                        >
+                            {isShowPassword ? <FaRegEye size={18} /> : <FaRegEyeSlash size={18} />}
+                        </button>
+                    </div>
 
-                    <button type="submit" className='btn-primary mt-4 w-full'>
-                        LOGIN
+                    {error && <div className='bg-red-500/20 border border-red-500/50 text-red-200 text-xs py-2 px-3 rounded-lg text-center animate-pulse flex items-center justify-center gap-2'>
+                        <span className="w-1.5 h-1.5 rounded-full bg-red-400"></span> {error}
+                    </div>}
+
+                    <button
+                        type="submit"
+                        disabled={isLoading}
+                        className='w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-indigo-600/30 transform transition-all active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center'
+                    >
+                        {isLoading ? <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : "Sign In"}
                     </button>
 
-                    <p className='text-sm text-center mt-6 text-[var(--text-secondary)]'>
-                        Not registered yet?{" "}
-                        <Link to='/signup' className='font-medium text-[var(--primary-color)] underline hover:opacity-80 transition-opacity'>
-                            Create an Account
+                    <p className='text-sm text-center text-gray-300 mt-4'>
+                        Don't have an account?{" "}
+                        <Link to='/signup' className='font-semibold text-white hover:underline decoration-indigo-400 decoration-2 underline-offset-4'>
+                            create one
                         </Link>
                     </p>
                 </form>
+            </div>
+
+            <div className="absolute bottom-6 text-white/40 text-xs font-medium">
+                &copy; 2024 SecureNote. All rights reserved.
             </div>
         </div>
     );

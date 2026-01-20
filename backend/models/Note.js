@@ -50,6 +50,10 @@ const noteSchema = new mongoose.Schema({
         type: Boolean,
         default: false,
     },
+    isReminded: {
+        type: Boolean,
+        default: false,
+    },
     resetPinToken: String,
     resetPinExpires: Date,
 }, { timestamps: true });

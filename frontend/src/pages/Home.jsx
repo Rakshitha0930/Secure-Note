@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import MainLayout from '../components/MainLayout';
 import NoteCard from '../components/NoteCard';
-import { MdAdd, MdClose } from 'react-icons/md';
+import { MdAdd, MdClose, MdGridView, MdViewList, MdFilterList } from 'react-icons/md';
 import { FaMagnifyingGlass } from 'react-icons/fa6';
 import AddEditNotes from '../components/AddEditNotes';
 import ViewNoteModal from '../components/ViewNoteModal';
@@ -13,52 +13,72 @@ import axiosInstance from '../utils/axiosInstance';
 import { useNavigate } from 'react-router-dom';
 
 const Home = ({ type = 'all' }) => {
-    const [openAddEditModal, setOpenAddEditModal] = useState({
-        isShown: false,
-        type: 'add',
-        data: null,
-    });
+    // State
+    const [openAddEditModal, setOpenAddEditModal] = useState({ isShown: false, type: 'add', data: null });
+    const [openUnlockModal, setOpenUnlockModal] = useState({ isShown: false, noteId: null });
+    const [openDeleteModal, setOpenDeleteModal] = useState({ isShown: false, data: null });
+    const [openViewModal, setOpenViewModal] = useState({ isShown: false, data: null });
 
-    const [openUnlockModal, setOpenUnlockModal] = useState({
-        isShown: false,
-        noteId: null,
-    });
-
-    const [openDeleteModal, setOpenDeleteModal] = useState({
-        isShown: false,
-        data: null,
-    });
-
+    // Data & UI State
     const [allNotes, setAllNotes] = useState([]);
     const [userInfo, setUserInfo] = useState(null);
     const [isSearch, setIsSearch] = useState(false);
     const [filterType, setFilterType] = useState('all'); // 'all', 'locked'
     const [isLoading, setIsLoading] = useState(false);
+    const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
+    const [pendingAction, setPendingAction] = useState(null);
+
     const navigate = useNavigate();
 
+    // Initial Load
     useEffect(() => {
-        const userInfo = JSON.parse(localStorage.getItem('userInfo'));
-        if (userInfo) {
-            setUserInfo(userInfo);
+        const _userInfo = JSON.parse(localStorage.getItem('userInfo'));
+        if (_userInfo) {
+            setUserInfo(_userInfo);
             getAllNotes();
         } else {
             navigate('/login');
         }
+
     }, [navigate]);
 
-    // Effect to handle prop changes (e.g. navigation to /pinned)
+    // In-App Reminder Poll
     useEffect(() => {
-        if (type === 'pinned') {
-            // When visiting /pinned, we might want to filter locally or fetch differently
-            // For now, let's keep filterType sync for UI consistency if we want
-            // But 'pinned' is a URL route, 'locked' is a toggle.
-        }
-    }, [type]);
+        const interval = setInterval(() => {
+            const now = new Date();
+            // Check for potential reminders in the next minute or recently passed
+            // Only alert if we haven't alerted for this note in this session (simplified) or check time window
+            // Since backend handles 'isReminded', here we just show if it's visually close.
+            // Better: Just check if reminder matches current minute.
 
+            allNotes.forEach(note => {
+                if (note.reminder && !note.isReminded) {
+                    const reminderDate = new Date(note.reminder);
+                    // Check if reminder is within the last minute (so we don't spam old ones)
+                    const diff = now - reminderDate;
+                    if (diff > 0 && diff < 60000) { // Just passed within 1 min
+                        toast.info(`🔔 Reminder: ${note.title}`, {
+                            position: "top-right",
+                            autoClose: 10000,
+                        });
+                        // Optimistically update to avoid double toast in this session
+                        // Ideally, backend update should sync, but this is a quick UI feedback.
+                    }
+                }
+            });
+        }, 30000); // Check every 30s
+
+        return () => clearInterval(interval);
+    }, [allNotes]);
+
+    // Data Fetching
     const getAllNotes = async (query = '') => {
         try {
             setIsLoading(true);
-            const url = query ? `/notes?query=${query}` : '/notes';
+            let url = query ? `/notes?query=${query}` : '/notes';
+            if (type === 'archive') {
+                url = query ? `/notes/archive?query=${query}` : '/notes/archive';
+            }
             const response = await axiosInstance.get(url);
             if (response.data) {
                 setAllNotes(response.data);
@@ -70,24 +90,15 @@ const Home = ({ type = 'all' }) => {
         }
     };
 
-    // Filter Logic
+    // Filtering
     const getDisplayNotes = () => {
         let notes = allNotes;
-
-        // 1. Filter by Route (Pinned)
-        if (type === 'pinned') {
-            notes = notes.filter(note => note.isPinned);
-        }
-
-        // 2. Filter by Toggle (Locked)
-        if (filterType === 'locked') {
-            notes = notes.filter(note => note.isProtected);
-        }
-
+        if (type === 'pinned') notes = notes.filter(note => note.isPinned);
+        if (filterType === 'locked') notes = notes.filter(note => note.isProtected);
         return notes;
     };
 
-    // Search Handlers
+    // Search
     const onSearchNote = async (query) => {
         setIsSearch(!!query);
         getAllNotes(query);
@@ -98,25 +109,8 @@ const Home = ({ type = 'all' }) => {
         getAllNotes("");
     };
 
-    // Note Action Handlers
-    const [openViewModal, setOpenViewModal] = useState({
-        isShown: false,
-        data: null
-    });
-
-    // Track what action triggered the unlock requirement
-    const [pendingAction, setPendingAction] = useState(null); // { type: 'edit'|'delete'|'view', note: noteObj }
-
-    // Unified Handler for Actions (View, Edit, Delete)
+    // Actions
     const handleNoteAction = (actionType, note) => {
-        // If protected and locked (content is masked or explicitly check protected flag)
-        // Checking note.content === "" or similar is a bit fragile if note is actually empty.
-        // Better: rely on isProtected. If isProtected is true, we assume it's locked unless we have a "isUnlocked" flag locally?
-        // Actually, the backend returns masked content for locked notes.
-        // If we just unlocked it, we updated 'allNotes' with the unmasked version, but we didn't change isProtected to false in DB, just in local state?
-        // In handleUnlockSuccess we did: { ...unlockedNote, isProtected: false }
-        // So checking note.isProtected should be sufficient to know if it requires unlock.
-
         if (note.isProtected) {
             setPendingAction({ type: actionType, note });
             setOpenUnlockModal({ isShown: true, noteId: note._id });
@@ -126,22 +120,14 @@ const Home = ({ type = 'all' }) => {
     };
 
     const performAction = (actionType, note) => {
-        if (actionType === 'view') {
-            setOpenViewModal({ isShown: true, data: note });
-        } else if (actionType === 'edit') {
-            setOpenAddEditModal({ isShown: true, data: note, type: 'edit' });
-        } else if (actionType === 'delete') {
-            setOpenDeleteModal({ isShown: true, data: note });
-        }
+        if (actionType === 'view') setOpenViewModal({ isShown: true, data: note });
+        else if (actionType === 'edit') setOpenAddEditModal({ isShown: true, data: note, type: 'edit' });
+        else if (actionType === 'delete') setOpenDeleteModal({ isShown: true, data: note });
     };
 
     const handleUnlockSuccess = (unlockedNote) => {
-        // Update the list with unlocked note
         setAllNotes(prev => prev.map(n => n._id === unlockedNote._id ? { ...unlockedNote, isProtected: false } : n));
-
-        // Resume pending action if any
         if (pendingAction && pendingAction.note._id === unlockedNote._id) {
-            // Use the unlocked note data for the action
             performAction(pendingAction.type, { ...unlockedNote, isProtected: false });
             setPendingAction(null);
         }
@@ -158,80 +144,114 @@ const Home = ({ type = 'all' }) => {
         }
     };
 
+    const updateIsArchived = async (note) => {
+        try {
+            const newStatus = !note.isArchived;
+            await axiosInstance.put(`/notes/${note._id}`, { isArchived: newStatus });
+            toast.success(newStatus ? "Note archived" : "Note unarchived");
+            getAllNotes();
+        } catch (error) {
+            toast.error("Failed to update note status");
+        }
+    };
+
     const displayNotes = getDisplayNotes();
 
     return (
         <MainLayout userInfo={userInfo}>
-            <div className='max-w-6xl mx-auto'>
-                {/* Header Section */}
-                <div className='flex flex-col md:flex-row items-center justify-between gap-6 mb-8'>
-                    <div className='w-full md:w-auto text-center md:text-left'>
-                        <h1 className='text-3xl font-bold text-[var(--text-primary)]'>
-                            {type === 'pinned' ? 'Pinned Notes' : (filterType === 'locked' ? 'Locked Notes' : 'My Notes')}
-                        </h1>
-                        <p className='text-[var(--text-secondary)] mt-2 font-medium'>
-                            {displayNotes.length} notes found
-                        </p>
+            <div className='max-w-7xl mx-auto'>
+                {/* Header & Controls */}
+                <div className='sticky top-0 z-20 bg-[var(--bg-primary)]/80 backdrop-blur-md py-4 -mx-6 px-6 mb-6 transition-all'>
+                    <div className='flex flex-col md:flex-row items-center justify-between gap-4'>
+                        <div>
+                            <h1 className='text-3xl font-bold text-[var(--text-primary)] tracking-tight'>
+                                {type === 'pinned' ? 'Pinned Notes' : (type === 'archive' ? 'Archived Notes' : (filterType === 'locked' ? 'Locked Notes' : 'My Notes'))}
+                            </h1>
+                            <p className='text-[var(--text-secondary)] text-sm font-medium mt-1'>
+                                {displayNotes.length} {displayNotes.length === 1 ? 'note' : 'notes'} found
+                            </p>
+                        </div>
+
+                        <div className='flex items-center gap-3 w-full md:w-auto'>
+                            {/* Search */}
+                            <div className='flex-1 md:w-80 relative group'>
+                                <FaMagnifyingGlass className='absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] group-focus-within:text-[var(--primary-color)] transition-colors' />
+                                <input
+                                    type="text"
+                                    placeholder='Search notes...'
+                                    className='w-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)] text-sm rounded-xl pl-10 pr-10 py-2.5 outline-none focus:border-[var(--primary-color)] focus:ring-2 focus:ring-indigo-500/10 transition-all shadow-sm'
+                                    onChange={(e) => onSearchNote(e.target.value)}
+                                />
+                                {isSearch && (
+                                    <MdClose
+                                        className='absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-red-500 cursor-pointer'
+                                        onClick={handleClearSearch}
+                                    />
+                                )}
+                            </div>
+
+                            {/* View Toggle */}
+                            <div className='flex items-center bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl p-1 shadow-sm'>
+                                <button
+                                    onClick={() => setViewMode('grid')}
+                                    className={`p-2 rounded-lg transition-all ${viewMode === 'grid' ? 'bg-[var(--bg-primary)] text-[var(--primary-color)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                                >
+                                    <MdGridView />
+                                </button>
+                                <button
+                                    onClick={() => setViewMode('list')}
+                                    className={`p-2 rounded-lg transition-all ${viewMode === 'list' ? 'bg-[var(--bg-primary)] text-[var(--primary-color)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+                                >
+                                    <MdViewList />
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
-                    {/* Search Bar */}
-                    <div className='w-full md:w-[400px] bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-4 py-2 flex items-center shadow-sm focus-within:ring-2 focus-within:ring-[var(--primary-color)]/20 transition-all'>
-                        {/* ... search input ... */}
-                        <FaMagnifyingGlass className='text-[var(--text-secondary)] mr-3 text-lg' />
-                        <input
-                            type="text"
-                            placeholder='Search by title or content...'
-                            className='w-full bg-transparent outline-none text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 py-1'
-                            onChange={(e) => onSearchNote(e.target.value)}
-                        />
-                        {isSearch && (
-                            <MdClose
-                                className='text-[var(--text-secondary)] hover:text-[var(--danger-color)] cursor-pointer text-xl ml-2'
-                                onClick={handleClearSearch}
-                            />
+                    {/* Filters & Add Button */}
+                    <div className='flex items-center justify-between mt-6'>
+                        <div className='flex items-center gap-2'>
+                            {(type !== 'pinned' && type !== 'archive') && (
+                                <>
+                                    <button
+                                        onClick={() => setFilterType('all')}
+                                        className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all border ${filterType === 'all'
+                                            ? 'bg-[var(--primary-color)] text-white border-transparent shadow-lg shadow-indigo-500/20'
+                                            : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-color)] hover:bg-[var(--bg-primary)]'
+                                            }`}
+                                    >
+                                        All
+                                    </button>
+                                    <button
+                                        onClick={() => setFilterType('locked')}
+                                        className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all border ${filterType === 'locked'
+                                            ? 'bg-[var(--primary-color)] text-white border-transparent shadow-lg shadow-indigo-500/20'
+                                            : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-color)] hover:bg-[var(--bg-primary)]'
+                                            }`}
+                                    >
+                                        Locked
+                                    </button>
+                                </>
+                            )}
+                        </div>
+
+                        {type !== 'archive' && (
+                            <button
+                                onClick={() => setOpenAddEditModal({ isShown: true, type: 'add', data: null })}
+                                className='btn-primary flex items-center gap-2'
+                            >
+                                <MdAdd size={20} /> <span className="hidden sm:inline">Create Note</span>
+                            </button>
                         )}
                     </div>
                 </div>
 
-                {/* Filters & Actions */}
-                <div className='flex flex-wrap items-center justify-between gap-4 mb-8'>
-                    <div className='flex items-center gap-2'>
-                        {/* Only show filters on main Dashboard, not /pinned route to avoid confusion or keep simpler */}
-                        {type !== 'pinned' && (
-                            <>
-                                <button
-                                    onClick={() => setFilterType('all')}
-                                    className={`px-4 py-1.5 rounded-full text-xs font-bold shadow-sm transition-all border ${filterType === 'all'
-                                        ? 'bg-[var(--primary-color)] text-white border-transparent'
-                                        : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-color)] hover:bg-[var(--border-color)]/50'
-                                        }`}
-                                >
-                                    All Notes
-                                </button>
-                                <button
-                                    onClick={() => setFilterType('locked')}
-                                    className={`px-4 py-1.5 rounded-full text-xs font-bold shadow-sm transition-all border ${filterType === 'locked'
-                                        ? 'bg-[var(--primary-color)] text-white border-transparent'
-                                        : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-color)] hover:bg-[var(--border-color)]/50'
-                                        }`}
-                                >
-                                    Locked
-                                </button>
-                            </>
-                        )}
-                    </div>
-
-                    <button
-                        onClick={() => setOpenAddEditModal({ isShown: true, type: 'add', data: null })}
-                        className='btn-primary flex items-center gap-2 shadow-lg shadow-indigo-500/20'
-                    >
-                        <MdAdd className='text-xl' /> Create Note
-                    </button>
-                </div>
-
-                {/* Notes Grid */}
+                {/* Notes Grid/List */}
                 {displayNotes.length > 0 ? (
-                    <div className='grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 animate-fade-in-up'>
+                    <div className={viewMode === 'grid'
+                        ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 animate-fade-in-up pb-8'
+                        : 'flex flex-col gap-4 animate-fade-in-up pb-8 max-w-4xl mx-auto'
+                    }>
                         {displayNotes.map((note) => (
                             <NoteCard
                                 key={note._id}
@@ -241,21 +261,23 @@ const Home = ({ type = 'all' }) => {
                                 tags={note.tags}
                                 isPinned={note.isPinned}
                                 isProtected={note.isProtected}
+                                isArchived={note.isArchived}
                                 onEdit={() => handleNoteAction('edit', note)}
                                 onDelete={() => handleNoteAction('delete', note)}
                                 onPinNote={() => { }}
+                                onArchive={() => updateIsArchived(note)}
                                 onClick={() => handleNoteAction('view', note)}
                             />
                         ))}
                     </div>
                 ) : (
-                    <div className='flex flex-col items-center justify-center py-24 text-center'>
-                        <div className='w-20 h-20 bg-[var(--bg-secondary)] rounded-full flex items-center justify-center mb-6 shadow-sm'>
-                            <MdAdd className='text-4xl text-[var(--text-secondary)] opacity-50' />
+                    <div className='flex flex-col items-center justify-center py-20 animate-scale-in'>
+                        <div className='w-24 h-24 bg-[var(--bg-secondary)] rounded-full flex items-center justify-center mb-6 shadow-xl shadow-[var(--shadow-sm)] border border-[var(--border-color)]'>
+                            <MdAdd className='text-4xl text-[var(--text-primary)] opacity-20' />
                         </div>
                         <h3 className='text-xl font-bold text-[var(--text-primary)]'>It's quiet here</h3>
-                        <p className='text-[var(--text-secondary)] mt-2 max-w-xs mx-auto'>
-                            Start by creating your first secure note to see it appear here.
+                        <p className='text-[var(--text-secondary)] mt-2 max-w-xs mx-auto text-center'>
+                            Create your first note to get started. It will appear here.
                         </p>
                     </div>
                 )}
@@ -269,14 +291,14 @@ const Home = ({ type = 'all' }) => {
                 <MdAdd className='text-2xl' />
             </button>
 
+            {/* Modals */}
             <Modal
                 isOpen={openAddEditModal.isShown}
                 onRequestClose={() => { }}
                 style={{
-                    overlay: { backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(5px)' },
+                    overlay: { backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(8px)', zIndex: 1000 },
                 }}
-                contentLabel=""
-                className="w-[90%] md:w-[600px] max-h-[90vh] glass-effect rounded-3xl mx-auto mt-14 p-8 overflow-y-auto ring-1 ring-white/20 shadow-2xl focus:outline-none animate-scale-in"
+                className="w-[95%] md:w-[600px] max-h-[80vh] glass-effect rounded-2xl mx-auto mt-14 p-0 overflow-hidden ring-1 ring-white/20 shadow-2xl focus:outline-none animate-scale-in flex flex-col"
                 ariaHideApp={false}
             >
                 <AddEditNotes
@@ -291,39 +313,23 @@ const Home = ({ type = 'all' }) => {
                 isShown={openViewModal.isShown}
                 noteData={openViewModal.data}
                 onClose={() => setOpenViewModal({ isShown: false, data: null })}
-                onEdit={(note) => {
-                    setOpenViewModal({ isShown: false, data: null });
-                    handleNoteAction('edit', note);
-                }}
-                onDelete={(note) => {
-                    setOpenViewModal({ isShown: false, data: null });
-                    handleNoteAction('delete', note);
-                }}
+                onEdit={(note) => { setOpenViewModal({ isShown: false, data: null }); handleNoteAction('edit', note); }}
+                onDelete={(note) => { setOpenViewModal({ isShown: false, data: null }); handleNoteAction('delete', note); }}
             />
 
             <UnlockNoteModal
                 isShown={openUnlockModal.isShown}
                 noteId={openUnlockModal.noteId}
-                onClose={() => {
-                    setOpenUnlockModal({ isShown: false, noteId: null });
-                    setPendingAction(null);
-                }}
+                onClose={() => { setOpenUnlockModal({ isShown: false, noteId: null }); setPendingAction(null); }}
                 onUnlock={handleUnlockSuccess}
             />
 
             <DeleteModal
                 isOpen={openDeleteModal.isShown}
-                onRequestClose={() => {
-                    setOpenDeleteModal({ isShown: false, data: null });
-                    setPendingAction(null);
-                }}
-                onDelete={() => {
-                    performDelete(openDeleteModal.data);
-                    setOpenDeleteModal({ isShown: false, data: null }); // Close modal only after delete logic call? Actually delete logic is async.
-                    // But performDelete handles api call.
-                }}
+                onRequestClose={() => { setOpenDeleteModal({ isShown: false, data: null }); setPendingAction(null); }}
+                onDelete={() => { performDelete(openDeleteModal.data); setOpenDeleteModal({ isShown: false, data: null }); }}
             />
-        </MainLayout>
+        </MainLayout >
     );
 };
 
