@@ -56,6 +56,11 @@ const noteSchema = new mongoose.Schema({
     },
     resetPinToken: String,
     resetPinExpires: Date,
+    expiresAt: {
+        type: Date,
+        default: null,
+        index: { expires: '0s' } // TTL index: deletes doc when current time > expiresAt
+    }
 }, { timestamps: true });
 
 const Note = mongoose.model('Note', noteSchema);

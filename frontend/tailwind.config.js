@@ -8,14 +8,17 @@ export default {
     theme: {
         extend: {
             colors: {
-                primary: "#6366f1", // Indigo 500 (Brand)
-                secondary: "#64748b", // Slate 500
-                accent: "#f43f5e", // Rose 500
-                background: "#f8fafc", // Slate 50
-                surface: "#ffffff", // White
-                "dark-bg": "#0f172a", // Slate 900
-                "dark-surface": "#1e293b", // Slate 800
-                card: "#ffffff",
+                primary: "var(--primary-color)",
+                secondary: "var(--secondary-color)",
+                accent: "var(--accent-color)",
+                background: "var(--bg-primary)",
+                surface: "var(--bg-secondary)",
+                "dark-bg": "#0f172a",
+                "dark-surface": "#1e293b",
+                card: "var(--card-bg)",
+                danger: "var(--danger-color)",
+                success: "var(--success-color)",
+                warning: "var(--warning-color)",
             },
             fontFamily: {
                 sans: ['"Inter"', '"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],

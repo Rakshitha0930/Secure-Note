@@ -8,6 +8,7 @@ import AddEditNotes from '../components/AddEditNotes';
 import ViewNoteModal from '../components/ViewNoteModal';
 import UnlockNoteModal from '../components/UnlockNoteModal';
 import DeleteModal from '../components/DeleteModal';
+import NoteHistoryModal from '../components/NoteHistoryModal';
 import Modal from 'react-modal';
 import axiosInstance from '../utils/axiosInstance';
 import { useNavigate } from 'react-router-dom';
@@ -18,6 +19,7 @@ const Home = ({ type = 'all' }) => {
     const [openUnlockModal, setOpenUnlockModal] = useState({ isShown: false, noteId: null });
     const [openDeleteModal, setOpenDeleteModal] = useState({ isShown: false, data: null });
     const [openViewModal, setOpenViewModal] = useState({ isShown: false, data: null });
+    const [openHistoryModal, setOpenHistoryModal] = useState({ isShown: false, noteId: null });
 
     // Data & UI State
     const [allNotes, setAllNotes] = useState([]);
@@ -123,6 +125,7 @@ const Home = ({ type = 'all' }) => {
         if (actionType === 'view') setOpenViewModal({ isShown: true, data: note });
         else if (actionType === 'edit') setOpenAddEditModal({ isShown: true, data: note, type: 'edit' });
         else if (actionType === 'delete') setOpenDeleteModal({ isShown: true, data: note });
+        else if (actionType === 'history') setOpenHistoryModal({ isShown: true, noteId: note._id });
     };
 
     const handleUnlockSuccess = (unlockedNote) => {
@@ -266,6 +269,7 @@ const Home = ({ type = 'all' }) => {
                                 onDelete={() => handleNoteAction('delete', note)}
                                 onPinNote={() => { }}
                                 onArchive={() => updateIsArchived(note)}
+                                onHistory={() => handleNoteAction('history', note)}
                                 onClick={() => handleNoteAction('view', note)}
                             />
                         ))}
@@ -329,6 +333,14 @@ const Home = ({ type = 'all' }) => {
                 onRequestClose={() => { setOpenDeleteModal({ isShown: false, data: null }); setPendingAction(null); }}
                 onDelete={() => { performDelete(openDeleteModal.data); setOpenDeleteModal({ isShown: false, data: null }); }}
             />
+
+            {openHistoryModal.isShown && (
+                <NoteHistoryModal
+                    noteId={openHistoryModal.noteId}
+                    onClose={() => setOpenHistoryModal({ isShown: false, noteId: null })}
+                    getAllNotes={getAllNotes}
+                />
+            )}
         </MainLayout >
     );
 };

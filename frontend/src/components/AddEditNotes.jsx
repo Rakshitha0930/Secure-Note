@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MdClose, MdFormatBold, MdFormatItalic, MdFormatListBulleted, MdSave, MdAccessTime, MdLabel, MdLock, MdPushPin, MdArchive, MdUnarchive } from 'react-icons/md';
+import { MdClose, MdFormatBold, MdFormatItalic, MdFormatListBulleted, MdSave, MdAccessTime, MdLabel, MdLock, MdPushPin, MdArchive, MdUnarchive, MdTimer } from 'react-icons/md';
 import ReactMarkdown from 'react-markdown';
 import axiosInstance from '../utils/axiosInstance';
 import DatePicker from "react-datepicker";
@@ -17,7 +17,10 @@ const AddEditNotes = ({ noteData, type, getAllNotes, onClose }) => {
     const [reminder, setReminder] = useState(noteData?.reminder ? new Date(noteData.reminder) : null);
     const [enablePin, setEnablePin] = useState(noteData?.isProtected || false);
     const [isPinned, setIsPinned] = useState(noteData?.isPinned || false);
+
     const [isArchived, setIsArchived] = useState(noteData?.isArchived || false);
+    const [expiration, setExpiration] = useState(noteData?.expiresAt ? new Date(noteData.expiresAt) : null);
+    const [expirationOption, setExpirationOption] = useState(noteData?.expiresAt ? 'custom' : 'none'); // none, 1h, 24h, 7d, custom
 
     const [error, setError] = useState(null);
     const [lastSaved, setLastSaved] = useState(null);
@@ -38,7 +41,7 @@ const AddEditNotes = ({ noteData, type, getAllNotes, onClose }) => {
     const handleAutoSave = async () => {
         try {
             await axiosInstance.put('/notes/' + noteData._id, {
-                title, content, tags, pin: enablePin && pin ? pin : undefined, reminder, isArchived, isPinned
+                title, content, tags, pin: enablePin && pin ? pin : undefined, reminder, isArchived, isPinned, expiresAt: expiration
             });
             setLastSaved(new Date());
         } catch (err) {
@@ -53,7 +56,7 @@ const AddEditNotes = ({ noteData, type, getAllNotes, onClose }) => {
 
         setError("");
         try {
-            const payload = { title, content, tags, pin: enablePin ? pin : (type === 'add' ? null : undefined), reminder, isArchived, isPinned };
+            const payload = { title, content, tags, pin: enablePin ? pin : (type === 'add' ? null : undefined), reminder, isArchived, isPinned, expiresAt: expiration };
             let response;
 
             if (type === 'edit') {
@@ -86,21 +89,46 @@ const AddEditNotes = ({ noteData, type, getAllNotes, onClose }) => {
         let newText = content;
         let newCursorPos = start;
 
+        // If text is selected -> Wrap it.
+        // If NO text selected -> Just insert the marker (acts as toggle start/end).
+
         if (format === 'bold') {
-            newText = content.substring(0, start) + `**${selectedText || ''}**` + content.substring(end);
-            newCursorPos = start + 2 + selectedText.length; // If selected, format wraps it. If empty, formatting wraps cursor inside.
+            const before = content.substring(start - 2, start);
+            const after = content.substring(start, start + 2);
+
+            if (selectedText) {
+                newText = content.substring(0, start) + `**${selectedText}**` + content.substring(end);
+                newCursorPos = start + 2 + selectedText.length + 2;
+            } else if (before === '**' && after === '**') {
+                // Toggle OFF: Jump out of the empty bold marker
+                newCursorPos = start + 2;
+            } else {
+                // Toggle ON: Insert empty bold marker
+                newText = content.substring(0, start) + `****` + content.substring(end);
+                newCursorPos = start + 2;
+            }
         } else if (format === 'italic') {
-            newText = content.substring(0, start) + `*${selectedText || ''}*` + content.substring(end);
-            newCursorPos = start + 1;
+            const before = content.substring(start - 1, start);
+            const after = content.substring(start, start + 1);
+
+            if (selectedText) {
+                newText = content.substring(0, start) + `*${selectedText}*` + content.substring(end);
+                newCursorPos = start + 1 + selectedText.length + 1;
+            } else if (before === '*' && after === '*') {
+                newCursorPos = start + 1;
+            } else {
+                newText = content.substring(0, start) + `*` + content.substring(end); // Changed from `**` to `*`
+                newCursorPos = start + 1;
+            }
         } else if (format === 'list') {
-            newText = content.substring(0, start) + `\n- ${selectedText}` + content.substring(end);
+            newText = content.substring(0, start) + `\n- ` + content.substring(end);
             newCursorPos = start + 3;
         }
 
         setContent(newText);
         setTimeout(() => {
             textarea.focus();
-            textarea.setSelectionRange(selectedText ? start + newText.length - content.length + selectedText.length : newCursorPos, selectedText ? start + newText.length - content.length + selectedText.length : newCursorPos);
+            textarea.setSelectionRange(newCursorPos, newCursorPos);
         }, 0);
     };
 
@@ -114,6 +142,21 @@ const AddEditNotes = ({ noteData, type, getAllNotes, onClose }) => {
 
     const removeTag = (tagToRemove) => {
         setTags(tags.filter(tag => tag !== tagToRemove));
+    };
+
+    const handleExpirationChange = (option) => {
+        setExpirationOption(option);
+        const now = new Date();
+        if (option === '1h') {
+            setExpiration(new Date(now.getTime() + 60 * 60 * 1000));
+        } else if (option === '24h') {
+            setExpiration(new Date(now.getTime() + 24 * 60 * 60 * 1000));
+        } else if (option === '7d') {
+            setExpiration(new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000));
+        } else if (option === 'none') {
+            setExpiration(null);
+        }
+        // custom is handled by date picker
     };
 
     return (
@@ -223,6 +266,42 @@ const AddEditNotes = ({ noteData, type, getAllNotes, onClose }) => {
                                 autoComplete="off"
                             />
                         </div>
+                    </div>
+
+                    {/* Expiration (Self-Destruct) */}
+                    <div className='pt-6 border-t border-[var(--divider-color)] mt-6'>
+                        <label className='input-label flex items-center gap-2 mb-3'><MdTimer className="text-red-500" /> Self-Destruct Timer (Auto-delete)</label>
+                        <div className='flex flex-wrap items-center gap-2'>
+                            {['none', '1h', '24h', '7d', 'custom'].map((opt) => (
+                                <button
+                                    key={opt}
+                                    onClick={() => handleExpirationChange(opt)}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${expirationOption === opt
+                                        ? 'bg-red-500 text-white border-red-500 shadow-lg shadow-red-500/20'
+                                        : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] border-[var(--border-color)] hover:border-red-400'
+                                        }`}
+                                >
+                                    {opt === 'none' ? 'Off' : opt === 'custom' ? 'Custom' : opt.toUpperCase()}
+                                </button>
+                            ))}
+                        </div>
+
+                        {(expirationOption !== 'none' || expiration) && (
+                            <div className='mt-3 flex items-center gap-2 p-3 bg-red-500/5 border border-red-500/20 rounded-xl'>
+                                <DatePicker
+                                    selected={expiration}
+                                    onChange={(date) => { setExpiration(date); setExpirationOption('custom'); }}
+                                    showTimeSelect
+                                    dateFormat="Pp"
+                                    minDate={new Date()}
+                                    className="bg-transparent text-sm text-[var(--text-primary)] outline-none font-medium w-full cursor-pointer"
+                                    placeholderText="Select destruction time"
+                                />
+                                <span className='text-xs text-red-500 font-bold whitespace-nowrap'>
+                                    {expiration ? 'Destroys on this date' : 'Select Date'}
+                                </span>
+                            </div>
+                        )}
                     </div>
 
                     {/* Security */}

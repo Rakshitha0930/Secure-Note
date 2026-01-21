@@ -1,4 +1,5 @@
 const Note = require('../models/Note');
+const NoteHistory = require('../models/NoteHistory');
 const bcrypt = require('bcryptjs');
 
 // @desc    Get all notes for authenticated user
@@ -54,7 +55,7 @@ const getArchivedNotes = async (req, res) => {
 // @route   POST /api/notes
 // @access  Private
 const createNote = async (req, res) => {
-    const { title, content, tags, isPinned, pin, reminder, isArchived } = req.body;
+    const { title, content, tags, isPinned, pin, reminder, isArchived, expiresAt } = req.body;
 
     if (!title || !content) {
         return res.status(400).json({ message: 'Title and content are required' });
@@ -70,6 +71,7 @@ const createNote = async (req, res) => {
             pin: pin ? await bcrypt.hash(pin, 10) : null,
             reminder,
             isArchived,
+            expiresAt,
         });
 
         const createdNote = await note.save();
@@ -83,7 +85,7 @@ const createNote = async (req, res) => {
 // @route   PUT /api/notes/:id
 // @access  Private
 const updateNote = async (req, res) => {
-    const { title, content, tags, isPinned, pin, reminder, isArchived } = req.body;
+    const { title, content, tags, isPinned, pin, reminder, isArchived, expiresAt } = req.body;
 
     try {
         const note = await Note.findById(req.params.id);
@@ -91,6 +93,22 @@ const updateNote = async (req, res) => {
         if (note) {
             if (note.userId.toString() !== req.user._id.toString()) {
                 return res.status(401).json({ message: 'Not authorized to update this note' });
+            }
+
+            // Save history snapshot before updating if content/title changed
+            // We must check for changes BEFORE updating the note object
+            const isTitleChanged = title !== undefined && title !== note.title;
+            const isContentChanged = content !== undefined && content !== note.content;
+
+            if (isTitleChanged || isContentChanged) {
+                await NoteHistory.create({
+                    noteId: note._id,
+                    userId: req.user._id,
+                    title: note.title, // Save OLD title
+                    content: note.content, // Save OLD content
+                    tags: note.tags,
+                    editedAt: new Date(),
+                });
             }
 
             note.title = title || note.title;
@@ -107,6 +125,11 @@ const updateNote = async (req, res) => {
                 note.isReminded = false;
             }
             note.isArchived = isArchived !== undefined ? isArchived : note.isArchived;
+
+            // Allow updating expiration time (or removing it by passing null)
+            if (expiresAt !== undefined) {
+                note.expiresAt = expiresAt;
+            }
 
             const updatedNote = await note.save();
             res.json(updatedNote);
@@ -341,6 +364,51 @@ const resetPIN = async (req, res) => {
     }
 };
 
+// @desc    Get Note History
+// @route   GET /api/notes/:id/history
+// @access  Private
+const getNoteHistory = async (req, res) => {
+    try {
+        const history = await NoteHistory.find({ noteId: req.params.id, userId: req.user._id }).sort({ editedAt: -1 });
+        res.json(history);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// @desc    Restore Note Version
+// @route   PUT /api/notes/:id/restore-version/:historyId
+// @access  Private
+const restoreNoteVersion = async (req, res) => {
+    try {
+        const note = await Note.findById(req.params.id);
+        const historyItem = await NoteHistory.findById(req.params.historyId);
+
+        if (!note || !historyItem) return res.status(404).json({ message: 'Note or version not found' });
+        if (note.userId.toString() !== req.user._id.toString()) return res.status(401).json({ message: 'Not authorized' });
+
+        // Save *current* state as a history item before overwriting? 
+        // Yes, so we don't lose the "latest" state if we regret restoring.
+        await NoteHistory.create({
+            noteId: note._id,
+            userId: req.user._id,
+            title: note.title,
+            content: note.content,
+            tags: note.tags,
+            editedAt: new Date(),
+        });
+
+        note.title = historyItem.title;
+        note.content = historyItem.content;
+        note.tags = historyItem.tags;
+
+        await note.save();
+        res.json(note);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
 module.exports = {
     getNotes,
     createNote,
@@ -353,6 +421,8 @@ module.exports = {
     forgotPIN,
     resetPIN,
     emptyTrash,
-    getArchivedNotes
+    getArchivedNotes,
+    getNoteHistory,
+    restoreNoteVersion
 };
 
