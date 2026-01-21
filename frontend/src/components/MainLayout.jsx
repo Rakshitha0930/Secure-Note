@@ -3,7 +3,7 @@ import Sidebar from './Sidebar';
 
 const MainLayout = ({ children, userInfo }) => {
     return (
-        <div className='flex h-screen bg-[var(--bg-primary)] overflow-hidden transition-colors duration-300'>
+        <div className='flex h-screen bg-transparent overflow-hidden transition-colors duration-300'>
             {/* Sidebar - Fixed width */}
             <Sidebar userInfo={userInfo} />
 

@@ -11,7 +11,9 @@ const {
     forgotPIN,
     resetPIN,
     emptyTrash,
-    getArchivedNotes
+    getArchivedNotes,
+    getNoteHistory,
+    restoreNoteVersion
 } = require('../controllers/noteController');
 const { protect } = require('../middleware/authMiddleware');
 
@@ -25,6 +27,8 @@ router.delete('/permanent/:id', protect, permanentDeleteNote);
 router.post('/unlock/:id', protect, unlockNote);
 router.post('/forgot-pin/:id', protect, forgotPIN);
 router.put('/reset-pin/:token', resetPIN);
+router.get('/:id/history', protect, getNoteHistory);
+router.put('/:id/restore-version/:historyId', protect, restoreNoteVersion);
 router.route('/:id').put(protect, updateNote).delete(protect, deleteNote);
 
 

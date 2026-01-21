@@ -67,24 +67,24 @@ const Sidebar = ({ userInfo }) => {
             {/* Sidebar Container */}
             <aside
                 className={`
-                    fixed inset-y-0 left-0 z-40 bg-[var(--bg-secondary)] border-r border-[var(--border-color)] 
+                    fixed inset-y-0 left-0 z-40 bg-white/50 dark:bg-slate-900/50 backdrop-blur-xl border-r border-white/20 dark:border-white/5
                     transform transition-all duration-300 ease-in-out flex flex-col shadow-2xl md:shadow-none
                     ${isMobileMenuOpen ? 'translate-x-0 w-64' : '-translate-x-full w-64'} 
                     md:translate-x-0 md:static ${isCollapsed ? 'md:w-20' : 'md:w-64'} h-full
                 `}
             >
                 {/* Logo Area */}
-                <div className={`h-20 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between px-6'} border-b border-[var(--divider-color)] relative`}>
+                <div className={`h-20 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between px-6'} border-b border-white/10 dark:border-white/5 relative`}>
                     <div className={`flex items-center gap-3 ${isCollapsed ? 'justify-center' : ''} transition-all duration-300`}>
                         <div className={`
-                            rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold shadow-lg
+                            rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-600 flex items-center justify-center text-white font-bold shadow-lg shadow-indigo-500/30
                             transition-all duration-300 ${isCollapsed ? 'w-10 h-10 text-base' : 'w-9 h-9 text-sm'}
                         `}>
                             SN
                         </div>
                         {!isCollapsed && (
-                            <h2 className='text-lg font-bold text-[var(--text-primary)] tracking-tight'>
-                                Secure<span className='text-[var(--primary-color)]'>Notes</span>
+                            <h2 className='text-xl font-bold text-[var(--text-primary)] tracking-tight'>
+                                Secure<span className='text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-fuchsia-600'>Notes</span>
                             </h2>
                         )}
                     </div>
@@ -92,14 +92,14 @@ const Sidebar = ({ userInfo }) => {
                     {/* Desktop Collapse Toggle */}
                     <button
                         onClick={toggleCollapse}
-                        className={`hidden md:flex items-center justify-center w-6 h-6 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--primary-color)] transition-all hover:scale-110 absolute -right-3 top-7 z-50 shadow-md`}
+                        className={`hidden md:flex items-center justify-center w-7 h-7 rounded-full bg-white dark:bg-slate-800 border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--primary-color)] transition-all hover:scale-110 absolute -right-3.5 top-7 z-50 shadow-sm`}
                     >
                         {isCollapsed ? <MdChevronRight /> : <MdChevronLeft />}
                     </button>
                 </div>
 
                 {/* Navigation Items */}
-                <div className='flex-1 overflow-y-auto py-6 px-3 space-y-1'>
+                <div className='flex-1 overflow-y-auto py-6 px-3 space-y-1.5'>
                     {navItems.map((item) => (
                         <NavLink
                             key={item.path}
@@ -107,47 +107,54 @@ const Sidebar = ({ userInfo }) => {
                             onClick={() => setIsMobileMenuOpen(false)}
                             title={isCollapsed ? item.label : ""}
                             className={({ isActive }) => `
-                                flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium transition-all duration-200 group
+                                flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-semibold transition-all duration-300 group relative overflow-hidden
                                 ${isActive
-                                    ? 'bg-[var(--primary-color)] text-white shadow-lg shadow-indigo-500/20'
-                                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-primary)] hover:text-[var(--text-primary)] hover:translate-x-1'
+                                    ? 'text-white shadow-lg shadow-indigo-500/25'
+                                    : 'text-[var(--text-secondary)] hover:bg-white/50 dark:hover:bg-slate-800/50 hover:text-[var(--text-primary)] hover:translate-x-1'
                                 }
                                 ${isCollapsed ? 'justify-center px-0' : ''}
                             `}
                         >
-                            <span className={`text-xl transition-transform duration-200 ${isCollapsed ? "scale-110" : "group-hover:scale-110"}`}>{item.icon}</span>
+                            {({ isActive }) => (
+                                <>
+                                    {isActive && (
+                                        <div className="absolute inset-0 bg-gradient-to-r from-indigo-500 to-fuchsia-600 opacity-100 z-0" />
+                                    )}
+                                    <span className={`relative z-10 text-xl transition-transform duration-200 ${isCollapsed ? "scale-110" : "group-hover:scale-110"}`}>{item.icon}</span>
 
-                            {!isCollapsed && (
-                                <span className="truncate">{item.label}</span>
+                                    {!isCollapsed && (
+                                        <span className="relative z-10 truncate">{item.label}</span>
+                                    )}
+                                </>
                             )}
                         </NavLink>
                     ))}
                 </div>
 
                 {/* Bottom Profile & Theme Section */}
-                <div className='p-4 border-t border-[var(--divider-color)] space-y-4'>
+                <div className='p-4 border-t border-white/10 dark:border-white/5 space-y-4'>
                     {/* Theme Toggle */}
                     <button
                         onClick={() => toggleTheme(theme === 'dark' ? 'light' : 'dark')}
-                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-primary)] hover:text-[var(--text-primary)] transition-all active:scale-95 ${isCollapsed ? 'justify-center' : ''}`}
+                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--text-secondary)] hover:bg-white/50 dark:hover:bg-slate-800/50 hover:text-[var(--text-primary)] transition-all active:scale-95 ${isCollapsed ? 'justify-center' : ''}`}
                         title="Toggle Theme"
                     >
-                        {theme === 'dark' ? <MdLightMode size={20} className="text-amber-400" /> : <MdDarkMode size={20} className="text-indigo-600" />}
+                        {theme === 'dark' ? <MdLightMode size={20} className="text-amber-400 drop-shadow-sm" /> : <MdDarkMode size={20} className="text-indigo-600 drop-shadow-sm" />}
                         {!isCollapsed && <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>}
                     </button>
 
                     {/* Profile */}
-                    <div className={`flex items-center gap-3 ${isCollapsed ? 'justify-center' : ''} bg-[var(--bg-primary)] p-2.5 rounded-xl border border-[var(--border-color)] transition-all hover:border-[var(--primary-color)]/30 group cursor-pointer`}>
-                        <div className='w-9 h-9 rounded-full bg-gradient-to-tr from-sky-400 to-indigo-500 flex items-center justify-center text-white font-bold text-sm shadow-sm shrink-0'>
+                    <div className={`flex items-center gap-3 ${isCollapsed ? 'justify-center' : ''} bg-white/40 dark:bg-slate-800/40 p-2.5 rounded-xl border border-white/20 dark:border-white/5 transition-all hover:border-indigo-500/30 group cursor-pointer backdrop-blur-md`}>
+                        <div className='w-9 h-9 rounded-full bg-gradient-to-tr from-sky-400 to-indigo-500 flex items-center justify-center text-white font-bold text-sm shadow-md shrink-0 border border-white/20'>
                             {getInitials(userInfo?.name)}
                         </div>
 
                         {!isCollapsed && (
                             <div className='flex-1 min-w-0'>
-                                <p className='text-sm font-semibold text-[var(--text-primary)] truncate leading-tight'>{userInfo?.name}</p>
+                                <p className='text-sm font-bold text-[var(--text-primary)] truncate leading-tight'>{userInfo?.name}</p>
                                 <button
                                     onClick={(e) => { e.stopPropagation(); onLogout(); }}
-                                    className='text-xs text-[var(--text-secondary)] group-hover:text-red-500 font-medium flex items-center gap-1 mt-0.5 transition-colors'
+                                    className='text-xs text-[var(--text-secondary)] group-hover:text-red-500 font-semibold flex items-center gap-1 mt-0.5 transition-colors'
                                 >
                                     Log Out
                                 </button>
@@ -155,8 +162,8 @@ const Sidebar = ({ userInfo }) => {
                         )}
 
                         {isCollapsed && (
-                            <button onClick={onLogout} title="Logout" className='absolute left-14 p-2 bg-white dark:bg-slate-800 text-red-500 rounded-lg shadow-xl opacity-0 hover:opacity-100 z-50 pointer-events-auto transition-all translate-x-3 group-hover:translate-x-5 group-hover:opacity-100'>
-                                <MdLogout />
+                            <button onClick={onLogout} title="Logout" className='absolute left-14 p-2.5 bg-white dark:bg-slate-800 text-red-500 rounded-xl shadow-xl opacity-0 hover:opacity-100 z-50 pointer-events-auto transition-all translate-x-3 group-hover:translate-x-5 group-hover:opacity-100 border border-slate-100 dark:border-slate-700'>
+                                <MdLogout size={18} />
                             </button>
                         )}
                     </div>
