@@ -29,6 +29,7 @@ const Home = ({ type = 'all' }) => {
     const [isLoading, setIsLoading] = useState(false);
     const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
     const [pendingAction, setPendingAction] = useState(null);
+    const [tick, setTick] = useState(0); // Used to force re-renders for countdowns
 
     const navigate = useNavigate();
 
@@ -44,31 +45,18 @@ const Home = ({ type = 'all' }) => {
 
     }, [navigate]);
 
-    // In-App Reminder Poll
+    // Live Refresh for Countdowns and Auto-deletion
     useEffect(() => {
         const interval = setInterval(() => {
-            const now = new Date();
-            // Check for potential reminders in the next minute or recently passed
-            // Only alert if we haven't alerted for this note in this session (simplified) or check time window
-            // Since backend handles 'isReminded', here we just show if it's visually close.
-            // Better: Just check if reminder matches current minute.
+            setTick(prev => prev + 1);
 
-            allNotes.forEach(note => {
-                if (note.reminder && !note.isReminded) {
-                    const reminderDate = new Date(note.reminder);
-                    // Check if reminder is within the last minute (so we don't spam old ones)
-                    const diff = now - reminderDate;
-                    if (diff > 0 && diff < 60000) { // Just passed within 1 min
-                        toast.info(`🔔 Reminder: ${note.title}`, {
-                            position: "top-right",
-                            autoClose: 10000,
-                        });
-                        // Optimistically update to avoid double toast in this session
-                        // Ideally, backend update should sync, but this is a quick UI feedback.
-                    }
-                }
-            });
-        }, 30000); // Check every 30s
+            // Check if any note has expired since the last tick
+            const now = new Date();
+            const hasExpiredNote = allNotes.some(note => note.expiresAt && new Date(note.expiresAt) <= now);
+            if (hasExpiredNote) {
+                getAllNotes(); // Re-fetch to filter out deleted notes
+            }
+        }, 60000); // Check every minute
 
         return () => clearInterval(interval);
     }, [allNotes]);
@@ -271,6 +259,7 @@ const Home = ({ type = 'all' }) => {
                                 onArchive={() => updateIsArchived(note)}
                                 onHistory={() => handleNoteAction('history', note)}
                                 onClick={() => handleNoteAction('view', note)}
+                                expiresAt={note.expiresAt}
                             />
                         ))}
                     </div>

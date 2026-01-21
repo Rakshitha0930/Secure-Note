@@ -1,6 +1,6 @@
 import React from 'react';
 import Modal from 'react-modal';
-import { MdClose, MdOutlinePushPin, MdLock, MdDelete, MdEdit } from 'react-icons/md';
+import { MdClose, MdOutlinePushPin, MdLock, MdDelete, MdEdit, MdTimer } from 'react-icons/md';
 import ReactMarkdown from 'react-markdown';
 import moment from 'moment';
 
@@ -34,6 +34,11 @@ const ViewNoteModal = ({ isShown, noteData, onClose, onDelete, onEdit }) => {
                         {noteData.isProtected && (
                             <span className="flex items-center gap-1 text-amber-500 bg-amber-500/10 px-2 py-1 rounded border border-amber-500/20">
                                 <MdLock /> Protected
+                            </span>
+                        )}
+                        {noteData.expiresAt && (
+                            <span className="flex items-center gap-1 text-red-500 bg-red-500/10 px-2 py-1 rounded border border-red-500/20">
+                                <MdTimer /> Auto-delete: {moment(noteData.expiresAt).format("MMM Do, h:mm a")}
                             </span>
                         )}
                     </div>

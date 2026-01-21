@@ -1,5 +1,5 @@
 import React from 'react';
-import { MdOutlinePushPin, MdCreate, MdDelete, MdLock, MdVisibility, MdArchive, MdUnarchive, MdHistory } from 'react-icons/md';
+import { MdOutlinePushPin, MdCreate, MdDelete, MdLock, MdVisibility, MdArchive, MdUnarchive, MdHistory, MdTimer } from 'react-icons/md';
 import ReactMarkdown from 'react-markdown';
 import moment from "moment";
 
@@ -17,7 +17,8 @@ const NoteCard = ({
 
     onArchive,
     onHistory,
-    onClick
+    onClick,
+    expiresAt
 }) => {
     return (
         <div
@@ -35,9 +36,17 @@ const NoteCard = ({
                             {title}
                         </h6>
                     </div>
-                    <span className='text-xs font-semibold text-[var(--text-secondary)] block uppercase tracking-wider opacity-80'>
-                        {date ? moment(date).format('MMM Do, YYYY') : '-'}
-                    </span>
+                    <div className='flex items-center gap-3'>
+                        <span className='text-xs font-semibold text-[var(--text-secondary)] block uppercase tracking-wider opacity-80'>
+                            {date ? moment(date).format('MMM Do, YYYY') : '-'}
+                        </span>
+                        {expiresAt && (
+                            <span className='flex items-center gap-1 text-[10px] font-bold text-red-500 bg-red-500/10 px-1.5 py-0.5 rounded border border-red-500/20 uppercase tracking-tight'>
+                                <MdTimer size={14} />
+                                {moment(expiresAt).fromNow(true)} left
+                            </span>
+                        )}
+                    </div>
                 </div>
 
                 <div className='shrink-0'>

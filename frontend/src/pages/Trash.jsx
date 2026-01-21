@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import MainLayout from '../components/MainLayout';
 import axiosInstance from '../utils/axiosInstance';
 import { useNavigate } from 'react-router-dom';
-import { MdRestore, MdDeleteForever } from 'react-icons/md';
+import { MdRestore, MdDeleteForever, MdTimer } from 'react-icons/md';
 import { toast } from 'react-toastify';
+import moment from 'moment';
 
 const Trash = () => {
     const [trashNotes, setTrashNotes] = useState([]);
     const [userInfo, setUserInfo] = useState(null);
+    const [tick, setTick] = useState(0); // For countdown updates
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -19,6 +21,13 @@ const Trash = () => {
             navigate('/login');
         }
     }, [navigate]);
+
+    useEffect(() => {
+        const interval = setInterval(() => {
+            setTick(prev => prev + 1);
+        }, 60000); // UI update every minute
+        return () => clearInterval(interval);
+    }, []);
 
     const getTrashNotes = async () => {
         try {
@@ -109,6 +118,13 @@ const Trash = () => {
                                         {new Date(note.deletedAt).toLocaleDateString()}
                                     </span>
                                 </div>
+
+                                {note.deletedAt && (
+                                    <div className='flex items-center gap-1.5 text-[10px] font-bold text-red-500 mb-2 uppercase tracking-wide bg-red-500/5 px-2 py-1 rounded-md border border-red-500/10 w-fit'>
+                                        <MdTimer size={14} />
+                                        Permanently deletes {moment(note.deletedAt).add(7, 'days').fromNow()}
+                                    </div>
+                                )}
                                 <p className='text-sm text-[var(--text-secondary)] mt-3 line-clamp-3 leading-6 opacity-70 min-h-[60px]'>
                                     {note.content}
                                 </p>

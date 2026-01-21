@@ -33,6 +33,7 @@ const noteSchema = new mongoose.Schema({
     deletedAt: {
         type: Date,
         default: null,
+        index: { expires: '7d' } // Automatically delete note after 7 days in trash
     },
     reminder: {
         type: Date,
